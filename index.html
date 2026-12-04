@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Input SP2D Gaji</title>
+<style>
+:root{--b:#1a5fb4;--g:#2e7d32;--r:#c62828}*{box-sizing:border-box}
+body{margin:0;font:14px system-ui,sans-serif;background:#f4f6f9;color:#222}
+header{background:var(--b);color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0;flex:1}.pill{padding:3px 10px;border-radius:12px;font-size:12px;background:#fff3}
+main{max-width:1100px;margin:auto;padding:10px;display:grid;gap:10px}
+.card{background:#fff;border-radius:8px;padding:12px;box-shadow:0 1px 3px #0002}
+button{background:var(--b);color:#fff;border:0;border-radius:6px;padding:8px 12px;font-size:14px;cursor:pointer}
+button.s{background:#607d8b}button.g{background:var(--g)}
+input,textarea{width:100%;padding:6px;border:1px solid #bbb;border-radius:5px;font:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+label{font-size:12px;color:#555;display:block}table{width:100%;border-collapse:collapse}td{padding:2px}
+td.c{width:120px}td.n{width:150px}canvas{max-width:100%;border:1px solid #ddd}.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#ov{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:#fff;z-index:20}
+.sp{width:48px;height:48px;border:5px solid #fff4;border-top-color:#fff;border-radius:50%;animation:r 1s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
+#toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:grid;gap:6px;z-index:30;width:90%;max-width:420px}
+#toast div{background:#333;color:#fff;padding:8px 14px;border-radius:6px}.ok{color:var(--g)}.bad{color:var(--r)}
+</style></head><body>
+<header><h1>Input SP2D Gaji ASN</h1><span class="pill" id="st"></span><span class="pill" id="qn"></span>
+<button class="g" onclick="sync()">Kirim ke Spreadsheet</button></header>
+<main>
+<div class="card"><div class="row"><input type="file" id="file" accept="application/pdf,image/*" multiple style="width:auto">
+<span>PDF/gambar scan. Tanpa berkas pun form bisa diisi manual (offline).</span></div>
+<details style="margin-top:8px"><summary>Pengaturan</summary><div class="grid" style="margin-top:6px">
+<div><label>URL Web App (hanya jika file ini dibuka di luar Apps Script)</label><input id="url"></div>
+<div><label>Kolom tambahan/fleksibel (pisahkan koma)</label><input id="ext" placeholder="mis. Jumlah Pegawai, Jumlah Jiwa"></div></div>
+<button class="s" onclick="setCfg()" style="margin-top:6px">Simpan pengaturan</button></details></div>
+<div class="card" id="pvc" style="display:none"><div class="row" style="margin-bottom:6px">
+<button class="s" onclick="go(pg-1)">◀</button><b id="pgl"></b><button class="s" onclick="go(pg+1)">▶</button>
+<button onclick="ocr()">🔍 Baca otomatis (OCR) halaman ini</button></div><div id="pv" style="overflow:auto;max-height:420px"></div></div>
+<div class="card" id="form"></div>
+</main>
+<div id="ov"><div class="sp"></div><div id="ovm"></div></div><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),num=s=>+String(s==null?'':s).replace(/\D/g,'')||0,fmt=n=>n.toLocaleString('id-ID');
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PDFW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',TESS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const STD={B:[['5.1.1.1.1.0','Gaji Pokok PNS/Uang Representasi'],['5.1.1.1.2.0','Tunjangan Keluarga'],['5.1.1.1.3.0','Tunjangan Jabatan'],['5.1.1.1.4.0','Tunjangan Fungsional'],['5.1.1.1.5.0','Tunjangan Fungsional Umum'],['5.1.1.1.6.0','Tunjangan Beras'],['5.1.1.1.7.0','Tunjangan PPh/Tunjangan Khusus'],['5.1.1.1.8.0','Pembulatan Gaji'],['5.1.1.1.9.0','Iuran BPJS'],['5.1.1.1.21.0','Tunjangan Jaminan Kecelakaan Kerja'],['5.1.1.1.22.0','Tunjangan Jaminan Kematian'],['5.1.1.1.25.0','Tunjangan Kemahalan Daerah'],['5.1.1.1.26.0','Tunjangan Khusus Daerah Terpencil']],
+P:[['7.1.1.2.1.0','Penerimaan PFK - IWP 8%'],['7.1.1.3.1.0','Penerimaan PFK - IWP 1%'],['7.1.1.4.1.0','Penerimaan PFK - PPh Ps. 21'],['7.1.1.7.3.0','Penerimaan PFK - Beras (BULOG)'],['7.1.1.7.4.0','Penerimaan PFK -BPJS 4%'],['7.1.1.7.5.0','Penerimaan PFK - JKK'],['7.1.1.7.6.0','Penerimaan PFK - JKM']]};
+const FL=[['page','No. Halaman'],['spm','No. SPM'],['tgl','Tanggal'],['skpd','SKPD'],['sp2d','No. SP2D'],['spp','No. SPP (otomatis dari SP2D)'],['rek','Nomor Rekening'],['perlu','Untuk Keperluan']];
+let cfg=JSON.parse(localStorage.cfg||'{"url":"","ext":""}'),Q=JSON.parse(localStorage.q||'[]'),doc=null,pg=1,cur=null,worker=null;
+const sppOf=s=>s.replace(/\/SP2D(-LS)?\//,'/SPP/');
+function toast(m,bad){const d=document.createElement('div');d.textContent=m;if(bad)d.style.background='#c62828';$('#toast').append(d);setTimeout(()=>d.remove(),5000)}
+function busy(m){$('#ov').style.display=m?'flex':'none';$('#ovm').textContent=m||''}
+function stat(){const on=navigator.onLine;$('#st').textContent=on?'● Online':'● Offline';$('#st').style.background=on?'#2e7d32':'#c62828';$('#qn').textContent='Antrean: '+Q.length}
+const saveQ=()=>{localStorage.q=JSON.stringify(Q);stat()};
+function setCfg(){cfg={url:$('#url').value.trim(),ext:$('#ext').value};localStorage.cfg=JSON.stringify(cfg);toast('Pengaturan tersimpan');newForm(cur?cur.f.page:1)}
+const lib=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Library gagal dimuat (perlu internet saat pertama kali). Gunakan input manual.'));document.head.append(s)});
+
+$('#file').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;busy('Membuka berkas...');try{
+ if(fs[0].type=='application/pdf'){await lib(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc=PDFW;const p=await pdfjsLib.getDocument({data:await fs[0].arrayBuffer()}).promise;
+  doc={n:p.numPages,get:async(i,w)=>{const pa=await p.getPage(i),k=w/pa.getViewport({scale:1}).width,v=pa.getViewport({scale:k}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await pa.render({canvasContext:c.getContext('2d'),viewport:v}).promise;return c}}}
+ else doc={n:fs.length,get:async(i,w)=>{const im=await createImageBitmap(fs[i-1]),c=document.createElement('canvas');c.width=w;c.height=im.height*w/im.width;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}};
+ $('#pvc').style.display='';await go(1,1)}catch(x){toast(x.message,1)}busy()};
+
+async function go(i,quiet){if(!doc||i<1||i>doc.n)return;if(!quiet)busy('Memuat halaman '+i+'...');try{pg=i;const c=await doc.get(i,900);$('#pv').replaceChildren(c);$('#pgl').textContent='Halaman '+i+' / '+doc.n;newForm(i)}catch(x){toast(x.message,1)}if(!quiet)busy()}
+
+function clean(c){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),a=d.data; // buang watermark/garis berwarna: hanya piksel gelap netral (teks hitam) dipertahankan
+ for(let i=0;i<a.length;i+=4){const r=a[i],g=a[i+1],b=a[i+2],k=Math.max(r,g,b)<150&&Math.max(r,g,b)-Math.min(r,g,b)<45?0:255;a[i]=a[i+1]=a[i+2]=k}x.putImageData(d,0,0)}
+async function ocr(){if(!doc)return;busy('Menyiapkan OCR...');try{
+ if(!window.Tesseract)await lib(TESS);
+ if(!worker){worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status)$('#ovm').textContent='OCR: '+m.status+' '+Math.round((m.progress||0)*100)+'%'}});await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'})}
+ const c=await doc.get(pg,1700);clean(c);const r=await worker.recognize(c);fill(parse(r.data.text));toast('OCR selesai. Periksa & koreksi, lalu Simpan.')}catch(x){toast(x.message,1)}busy()}
+
+function parse(t){const L=t.split('\n').map(s=>s.trim()).filter(Boolean),f={},it=[],g=(re)=>{const m=t.match(re);return m?m[1].trim():''};
+ f.spm=(t.match(/\d{3,5}\/SPM[^\s]*/i)||[''])[0];f.sp2d=f.spm?f.spm.replace(/\/SPM/i,'/SP2D'):(t.match(/\d{3,5}\/SP2D[^\s]*/i)||[''])[0]; // SP2D tercetak terpotong -> diturunkan dari No. SPM
+ f.tgl=(t.match(/\d{1,2}\s+(JANUARI|FEBRUARI|MARET|APRIL|MEI|JUNI|JULI|AGUSTUS|SEPTEMBER|OKTOBER|NOVEMBER|DESEMBER)\s+\d{4}/i)||[''])[0];
+ const i=L.findIndex(l=>/SKPD\s*\)/i.test(l));if(i>=0){let s=L[i].replace(/.*SKPD\s*\)\s*[:;]?\s*/i,'').split(/\s+(?:Nomor|Dari|Tanggal|Th\.)/i)[0];if(L[i+1]&&/^\(?\s*PNSD/i.test(L[i+1])&&!/PNSD/i.test(s))s+=' (PNSD)';f.skpd=s.trim()}
+ f.rek=g(/kepada\s*nomor\s*rekening\s*[:;]?\s*([\d.\-]+)/i);f.perlu=g(/Untuk\s*Keperluan\s*[:;]?\s*([\s\S]*?)\n\s*No\b/i).replace(/\s+/g,' ');
+ L.forEach(l=>{const m=l.match(/([57](?:\s*[.,]\s*\d{1,2}){5})\s*\)?\s*(.*?)\s+(\d[\d.,]*)\s*$/);if(m)it.push({t:m[1][0]=='5'?'B':'P',c:m[1].replace(/\s/g,'').replace(/,/g,'.'),n:m[2].replace(/^[)\s]+/,'').trim(),v:num(m[3])})});
+ return{f,it,dok:num(g(/Jumlah\s+yang\s+dibayar\s*Rp\.?\s*([\d.,]+)/i))}}
+function fill(p){Object.keys(p.f).forEach(k=>{if(p.f[k])cur.f[k]=p.f[k]});cur.f.spp=sppOf(cur.f.sp2d);
+ p.it.forEach(x=>{const r=cur[x.t].find(y=>y.c==x.c);if(r)r.v=x.v;else cur[x.t].push({c:x.c,n:x.n,v:x.v})});if(p.dok)cur.dok=p.dok;render()}
+
+function newForm(i){cur={f:{page:i,spm:'',tgl:'',skpd:'',sp2d:'',spp:'',rek:'',perlu:''},B:STD.B.map(([c,n])=>({c,n,v:''})),P:STD.P.map(([c,n])=>({c,n,v:''})),X:{},dok:''};
+ cfg.ext.split(',').map(s=>s.trim().replace(/ - /g,'-')).filter(Boolean).forEach(k=>cur.X[k]='');render()}
+function tbl(t,title){return`<h3>${title}</h3><table>`+cur[t].map((r,i)=>`<tr><td class="c"><input data-t="${t}" data-i="${i}" data-f="c" value="${r.c}"></td><td><input data-t="${t}" data-i="${i}" data-f="n" value="${r.n.replace(/"/g,'&quot;')}"></td><td class="n"><input inputmode="numeric" data-t="${t}" data-i="${i}" data-f="v" value="${r.v}"></td></tr>`).join('')+`</table><button class="s" onclick="cur[&quot;${t}&quot;].push({c:'',n:'',v:''});render()">+ baris kode rekening</button>`}
+function render(){$('#form').innerHTML=`<div class="grid">`+FL.map(([k,l])=>`<div><label>${l}</label>${k=='perlu'?`<textarea data-k="${k}" rows="2">${cur.f[k]}</textarea>`:`<input data-k="${k}" value="${(cur.f[k]+'').replace(/"/g,'&quot;')}" ${k=='spp'?'readonly style="background:#eee"':''}>`}</div>`).join('')+`</div>`+tbl('B','Belanja (Kode Rekening)')+tbl('P','Potongan-potongan')+
+ (Object.keys(cur.X).length?`<h3>Kolom tambahan</h3><div class="grid">`+Object.keys(cur.X).map(k=>`<div><label>${k}</label><input data-x="${k}" value="${cur.X[k]}"></div>`).join('')+`</div>`:'')+
+ `<h3>Validasi</h3><div class="grid"><div><label>Jumlah yang dibayar menurut dokumen (opsional, untuk cek)</label><input inputmode="numeric" data-d="1" value="${cur.dok}"></div><div id="sum"></div></div>
+ <div class="row" style="margin-top:10px"><button class="g" onclick="save()">💾 Simpan &amp; lanjut</button><button class="s" onclick="newForm(cur.f.page)">Kosongkan</button></div>`;upd()}
+function tot(){const sB=cur.B.reduce((a,r)=>a+num(r.v),0),sP=cur.P.reduce((a,r)=>a+num(r.v),0);return{d:sB,p:sP,b:sB-sP}}
+function upd(){const t=tot(),dk=num(cur.dok),okk=!dk||dk==t.b;$('#sum').innerHTML=`Jumlah diminta: <b>${fmt(t.d)}</b><br>Potongan: <b>${fmt(t.p)}</b><br>Dibayar (hitung): <b>${fmt(t.b)}</b><br>`+(dk?(okk?'<b class="ok">✔ Cocok dengan dokumen</b>':`<b class="bad">⚠ Selisih ${fmt(t.b-dk)} dari dokumen</b>`):'<span>Isi jumlah dibayar dokumen untuk cek otomatis</span>')}
+$('#form').addEventListener('input',e=>{const d=e.target.dataset;if(d.k){cur.f[d.k]=e.target.value;if(d.k=='sp2d'){cur.f.spp=sppOf(e.target.value);const s=$('[data-k=spp]');if(s)s.value=cur.f.spp}}
+ else if(d.t)cur[d.t][d.i][d.f]=e.target.value;else if(d.x)cur.X[d.x]=e.target.value;else if(d.d)cur.dok=e.target.value;upd()});
+
+function save(){const f=cur.f;if(!f.sp2d||!f.skpd)return toast('No. SP2D dan SKPD wajib diisi',1);const t=tot(),dk=num(cur.dok);
+ if(dk&&dk!=t.b&&!confirm('Total tidak cocok dengan dokumen. Tetap simpan?'))return;
+ const m=a=>a.filter(r=>r.c&&num(r.v)).map(r=>({c:r.c,n:r.n,v:num(r.v)})),X={};Object.keys(cur.X).forEach(k=>X[k]=cur.X[k]===''?'':(isNaN(+cur.X[k])?cur.X[k]:+cur.X[k]));
+ const rec={f:{...f,page:num(f.page)},B:m(cur.B),P:m(cur.P),X,tot:t};Q=Q.filter(x=>x.f.sp2d!=f.sp2d);Q.push(rec);saveQ();
+ toast('Tersimpan di perangkat (antrean '+Q.length+')');if(doc&&pg<doc.n)go(pg+1);else newForm(num(f.page)+1);if(navigator.onLine)sync(1)}
+function send(rows){if(window.google&&google.script&&google.script.run)return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(new Error(e.message))).saveRows(rows));
+ if(!cfg.url)throw new Error('URL Web App belum diisi di Pengaturan');return fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({rows})}).then(r=>r.json())}
+async function sync(auto){if(!Q.length)return auto||toast('Antrean kosong');if(!navigator.onLine)return toast('Offline: data aman di perangkat, dikirim otomatis saat online',1);
+ busy('Mengirim '+Q.length+' data ke Spreadsheet...');const sent=Q.slice();try{const r=await send(sent);if(!r.ok)throw new Error(r.error);Q=Q.filter(x=>!sent.includes(x));saveQ();toast('✔ Terkirim '+r.saved+' data ('+r.updated+' diperbarui)')}catch(x){toast('Gagal kirim: '+x.message+'. Data tetap di antrean.',1)}busy()}
+addEventListener('online',()=>{stat();toast('Kembali online. Mengirim antrean...');sync(1)});addEventListener('offline',()=>{stat();toast('Anda offline. Data disimpan di perangkat.',1)});
+$('#url').value=cfg.url;$('#ext').value=cfg.ext;stat();newForm(1);
+</script></body></html>
