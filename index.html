@@ -30,7 +30,7 @@ th{background:#e8eef7;padding:4px;text-align:left}#rt td{border-bottom:1px solid
 <button class="s" onclick="setCfg()" style="margin-top:6px">Simpan pengaturan</button></details></div>
 <div class="card" id="pvc" style="display:none"><div class="row" style="margin-bottom:6px">
 <button class="s" onclick="go(pg-1)">◀</button><b id="pgl"></b><button class="s" onclick="go(pg+1)">▶</button>
-<button onclick="ocr()">🔍 OCR halaman ini</button><label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="raw" onchange="go(pg,1,1)" style="width:auto">lihat asli</label><label style="display:inline-flex;gap:4px;align-items:center">Ambang teks <input type="range" id="thr" min="100" max="210" value="150" style="width:110px" onchange="go(pg,1,1)"></label></div><div class="row" style="margin-bottom:6px"><span>Dari hal.</span><input id="from" type="number" min="1" style="width:70px"><span>s/d</span><input id="to" type="number" min="1" style="width:70px"><button class="g" onclick="ocrAll()">⚡ OCR SEMUA halaman otomatis</button><select id="kind" style="width:auto;padding:7px"><option value="auto">Jenis: otomatis</option><option value="S">SP2D</option><option value="G">Daftar Gaji (Total Per Satker)</option></select></div><div id="pv" style="overflow:auto;max-height:560px"></div></div>
+<button onclick="ocr()">🔍 OCR halaman ini</button><label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="raw" onchange="go(pg,1,1)" style="width:auto">lihat asli</label><label style="display:inline-flex;gap:4px;align-items:center" title="Naikkan bila teks tipis hilang, turunkan bila masih ada bercak">Ketebalan teks <input type="range" id="thr" min="100" max="210" value="150" style="width:110px" onchange="go(pg,1,1)"></label></div><div class="row" style="margin-bottom:6px"><span>Dari hal.</span><input id="from" type="number" min="1" style="width:70px"><span>s/d</span><input id="to" type="number" min="1" style="width:70px"><button class="g" onclick="ocrAll()">⚡ OCR SEMUA halaman otomatis</button><select id="kind" style="width:auto;padding:7px"><option value="auto">Jenis: otomatis</option><option value="S">SP2D</option><option value="G">Daftar Gaji (Total Per Satker)</option></select></div><div id="pv" style="overflow:auto;max-height:560px"></div></div>
 <div class="card" id="rc" style="display:none"><h3 style="margin:0 0 6px">Hasil (1 halaman = 1 baris)</h3><div class="row" style="margin-bottom:6px"><button class="g" onclick="xl()">⬇ Unduh Excel</button><button onclick="sendAll()">Kirim semua ke Spreadsheet</button><button class="s" onclick="if(confirm('Hapus semua hasil di perangkat?')){R=[];saveR()}">Hapus hasil</button></div><div style="overflow:auto"><table id="rt"></table></div><h4 style="margin:12px 0 4px">Gaji per Satker (P3K / PNSD)</h4><div style="overflow:auto"><table id="gt"></table></div></div>
 <div class="card" id="form"></div>
 </main>
@@ -56,25 +56,42 @@ $('#file').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;
  else doc={n:fs.length,get:async(i,w)=>{const im=await createImageBitmap(fs[i-1]),c=document.createElement('canvas');c.width=w;c.height=im.height*w/im.width;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}};
  $('#pvc').style.display='';$('#from').value=1;$('#to').value=doc.n;await go(1,1)}catch(x){toast(x.message,1)}busy()};
 
-async function go(i,quiet,keep){if(!doc||i<1||i>doc.n)return;if(!quiet)busy('Memuat halaman '+i+'...');try{pg=i;const c=await pageImg(i,$('#raw').checked);$('#pv').replaceChildren(c);$('#pgl').textContent='Halaman '+i+' / '+doc.n;if(!keep)newForm(i)}catch(x){toast(x.message,1)}if(!quiet)busy()}
+async function go(i,quiet,keep){if(!doc||i<1||i>doc.n)return;if(!quiet)busy('Memuat halaman '+i+'...');try{pg=i;const c=await pageImg(i,$('#raw').checked,1500);$('#pv').replaceChildren(c);$('#pgl').textContent='Halaman '+i+' / '+doc.n;if(!keep)newForm(i)}catch(x){toast(x.message,1)}if(!quiet)busy()}
 
-function clean(c){ // hapus watermark: garis/kotak/huruf KASDA (hijau) + logo berwarna + footer CamScanner; sambung huruf yang tertimpa
- const T=num($('#thr').value)||150,w=c.width,h=c.height,x=c.getContext('2d'),d=x.getImageData(0,0,w,h),a=d.data,n=w*h,o=new Uint8Array(n),gm=new Uint8Array(n);
- for(let p=0,i=0;p<n;p++,i+=4){const r=a[i],g=a[i+1],b=a[i+2],v=Math.max(r,g,b);o[p]=v<=T-30?0:v>=T+30?255:(v-T+30)*4.25;if(g-Math.max(r,b)>=8&&v<235)gm[p]=1}
- const res=o.slice();
- for(let p=0;p<n;p++)if(gm[p]){res[p]=255;const y=(p/w)|0,xx=p-y*w;
-  for(let k=0;k<2;k++){const dx=k?0:1,dy=k?1:0;let A=-1,B=-1;
-   for(let s=1;s<=7;s++){const X=xx+dx*s,Y=y+dy*s;if(X>=w||Y>=h)break;const q=Y*w+X;if(!gm[q]){A=o[q];break}}
-   for(let s=1;s<=7;s++){const X=xx-dx*s,Y=y-dy*s;if(X<0||Y<0)break;const q=Y*w+X;if(!gm[q]){B=o[q];break}}
-   if(A>=0&&A<140&&B>=0&&B<140){res[p]=0;break}}}
- for(let p=Math.floor(h*.965)*w;p<n;p++)res[p]=255;
- for(let p=0,i=0;p<n;p++,i+=4){a[i]=a[i+1]=a[i+2]=res[p];a[i+3]=255}x.putImageData(d,0,0)}
-async function pageImg(i,raw){const c=await doc.get(i,1700);if(!raw&&dkind!='G')clean(c);return c}
+/*BW-START*/
+function bwCore(a,w,h,T,wm){const lo=T*.5,hi=T*1.07,k=1.6; // hitam-putih: hilangkan bayangan (bagi dengan latar), pertajam, binarisasi; wm=true: buang watermark hijau
+ const n=w*h,g=new Uint8Array(n),gm=wm?new Uint8Array(n):null;
+ for(let p=0,i=0;p<n;p++,i+=4){const r=a[i],q=a[i+1],b=a[i+2],mb=r>b?r:b,v=mb>q?mb:q;g[p]=v;if(wm&&q-mb>=8&&v<235)gm[p]=1}
+ const B=8,sw=Math.ceil(w/B),sh=Math.ceil(h/B),bg=new Float32Array(sw*sh),mx=new Float32Array(sw*sh),bl=new Float32Array(sw*sh);
+ for(let by=0;by<sh;by++)for(let bx=0;bx<sw;bx++){let m=0;const ye=Math.min(h,by*B+B),xe=Math.min(w,bx*B+B);for(let y=by*B;y<ye;y++)for(let x=bx*B,o=y*w;x<xe;x++){const v=g[o+x];if(v>m)m=v}bg[by*sw+bx]=m}
+ for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){let m=0;for(let j=Math.max(0,y-1);j<=Math.min(sh-1,y+1);j++)for(let i=Math.max(0,x-1);i<=Math.min(sw-1,x+1);i++){const v=bg[j*sw+i];if(v>m)m=v}mx[y*sw+x]=m}
+ for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){let s=0,c=0;for(let j=Math.max(0,y-1);j<=Math.min(sh-1,y+1);j++)for(let i=Math.max(0,x-1);i<=Math.min(sw-1,x+1);i++){s+=mx[j*sw+i];c++}bl[y*sw+x]=s/c}
+ const X0=new Int32Array(w),X1=new Int32Array(w),TX=new Float32Array(w);
+ for(let x=0;x<w;x++){let f=(x+.5)/B-.5;if(f<0)f=0;const i=Math.floor(f);X0[x]=i;X1[x]=Math.min(sw-1,i+1);TX[x]=f-i}
+ const t=new Uint8Array(n),u=new Uint8Array(n);
+ for(let y=0;y<h;y++){const o=y*w;for(let x=0;x<w;x++)t[o+x]=(g[o+(x>0?x-1:x)]+2*g[o+x]+g[o+(x<w-1?x+1:x)])>>2}
+ for(let y=0;y<h;y++){const o=y*w,u0=(y>0?y-1:y)*w,d0=(y<h-1?y+1:y)*w;for(let x=0;x<w;x++)u[o+x]=(t[u0+x]+2*t[o+x]+t[d0+x])>>2}
+ const bin=new Uint8Array(n);
+ for(let y=0;y<h;y++){let f=(y+.5)/B-.5;if(f<0)f=0;const y0=Math.floor(f),y1=Math.min(sh-1,y0+1),ty=f-y0,r0=y0*sw,r1=y1*sw,o=y*w;
+  for(let x=0;x<w;x++){const tx=TX[x],a0=bl[r0+X0[x]]*(1-tx)+bl[r0+X1[x]]*tx,a1=bl[r1+X0[x]]*(1-tx)+bl[r1+X1[x]]*tx,b=a0*(1-ty)+a1*ty,s=g[o+x]+k*(g[o+x]-u[o+x]);{const q=(s/(b||1)-lo)/(hi-lo);bin[o+x]=q<=0?0:q>=1?255:q*255}}}
+ let out=bin;
+ if(wm){out=bin.slice();
+  for(let p=0;p<n;p++)if(gm[p]){out[p]=255;const y=(p/w)|0,xx=p-y*w;
+   for(let k=0;k<2;k++){const dx=k?0:1,dy=k?1:0;let A=-1,B2=-1;
+    for(let s=1;s<=7;s++){const X=xx+dx*s,Y=y+dy*s;if(X>=w||Y>=h)break;const q=Y*w+X;if(!gm[q]){A=bin[q];break}}
+    for(let s=1;s<=7;s++){const X=xx-dx*s,Y=y-dy*s;if(X<0||Y<0)break;const q=Y*w+X;if(!gm[q]){B2=bin[q];break}}
+    if(A<110&&B2<110&&A>=0&&B2>=0){out[p]=0;break}}}
+  for(let p=Math.floor(h*.965)*w;p<n;p++)out[p]=255}
+ for(let y=1;y<h-1;y++)for(let x=1,p=y*w+1;x<w-1;x++,p++)if(out[p]<128&&out[p-1]>=128&&out[p+1]>=128&&out[p-w]>=128&&out[p+w]>=128&&out[p-w-1]>=128&&out[p-w+1]>=128&&out[p+w-1]>=128&&out[p+w+1]>=128)out[p]=255; // buang bintik
+ for(let p=0,i=0;p<n;p++,i+=4){a[i]=a[i+1]=a[i+2]=out[p];a[i+3]=255}}
+/*BW-END*/
+function bw(c,wm){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height);bwCore(d.data,c.width,c.height,(num($('#thr').value)||150)/215,wm);x.putImageData(d,0,0)} // hitam-putih tanpa bayangan + teks dipertajam
+async function pageImg(i,raw,w){const c=await doc.get(i,w||(dkind=='G'?2200:1900));if(!raw)bw(c,dkind!='G');return c}
 async function initOcr(){if(!window.Tesseract)await lib(TESS);
  if(!worker){worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status)$('#ovm').textContent=pre+' — '+m.status+' '+Math.round((m.progress||0)*100)+'%'}});await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1',user_defined_dpi:'250'})}}
-async function quickText(i){const c=await doc.get(i,1300),r=await worker.recognize(c);c.width=c.height=0;return r.data.text}
+async function quickText(i){const c=await doc.get(i,1500);bw(c,false);const r=await worker.recognize(c);c.width=c.height=0;return r.data.text}
 const isG=t=>/PEMBAYARAN\s+GAJI|GAJI\s+INDUK/i.test(t);
-async function readG(i){const c=await doc.get(i,1800),r=await worker.recognize(c);c.width=c.height=0;return parseG(r.data,i)}
+async function readG(i){const c=await doc.get(i,2200);bw(c,false);const r=await worker.recognize(c);c.width=c.height=0;return parseG(r.data,i)}
 async function ocr(){if(!doc)return;pre='OCR halaman '+pg;busy('Menyiapkan OCR...');try{await initOcr();let kd=$('#kind').value;
  if(kd=='auto'){busy('Mengenali jenis dokumen...');kd=isG(await quickText(pg))?'G':'S'}const old=dkind;dkind=kd;if(old!=kd&&doc)await go(pg,1,1);
  if(kd=='G'){busy('Membaca TOTAL PER SATKER...');const g=await readG(pg);if(g){curG=mkG(g);renderG();toast('Total satker terbaca. Periksa lalu Simpan.')}else toast('Tidak menemukan "TOTAL PER SATKER" di halaman ini',1)}
