@@ -1,4 +1,5 @@
 <!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex"><meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#4f46e5"><title>Input Gaji ASN</title>
 <style>
 :root{--pri:#4f46e5;--pri2:#7c3aed;--ok:#059669;--bad:#dc2626;--warn:#d97706;--bg:#f3f4fb;--card:#fff;--ink:#1f2340;--mute:#6b7194;--line:#e4e6f2;--soft:#eef0fb;--shadow:0 2px 10px #2a2f6b14;--r:14px;--hh:58px}
@@ -827,4 +828,30 @@ addEventListener('keydown',e=>{if(e.key=='Escape'&&camOn)camClose()});
 /*CAM-END*/
 
 $('#url').value=cfg.url;$('#pola').value=cfg.pola||DEFPOLA;$('#ext').value=cfg.ext;stat();applyLayout();ocrState('');newForm(1);setTab('form');renderR();
-</script></body></html>
+</script><div id="gate" style="position:fixed;inset:0;z-index:9999;background:#eef2ff;color:#111;display:none;overflow:auto;padding:24px">
+<div style="max-width:340px;margin:auto;display:grid;gap:10px"><h2>Masuk</h2>
+<input id="gUrl" placeholder="URL Web App Apps Script"><input id="gU" placeholder="Username" autocomplete="username">
+<input id="gP" type="password" placeholder="Password (min. 10 karakter)" autocomplete="current-password"><input id="gC" inputmode="numeric" maxlength="6" placeholder="Kode MFA 6 digit" autocomplete="one-time-code">
+<button id="gIn">Login</button><button id="gReg" class="s">Daftar akun baru</button><div id="gMsg" style="word-break:break-all"></div></div></div>
+<script>
+(()=>{const G=id=>document.getElementById(id),GAS=!!(window.google&&google.script&&google.script.run);
+let S=JSON.parse(localStorage.sesi||'null');
+const show=m=>{G('gate').style.display='block';G('gUrl').style.display=GAS?'none':'';G('gUrl').value=cfg.url||'';G('gMsg').textContent=m||''};
+function call(req){
+ if(GAS)return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(new Error(e.message))).api(req));
+ if(!/^https:\/\/script\.google\.com\//.test(cfg.url))return Promise.reject(new Error('URL Web App harus diawali https://script.google.com/'));
+ return fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(req)}).then(r=>r.json())}
+be=(fn,args)=>call({fn,args,token:S&&S.token}).then(r=>{if(r&&r.auth){S=null;localStorage.removeItem('sesi');show(r.error);throw new Error(r.error)}return r});
+send=rows=>be('saveRows',[rows]);
+async function go(fn){if(!GAS){cfg.url=G('gUrl').value.trim();localStorage.cfg=JSON.stringify(cfg);G('url').value=cfg.url}
+ G('gMsg').textContent='Memproses...';G('gIn').disabled=G('gReg').disabled=true;
+ try{const r=await call({fn,args:[G('gU').value,G('gP').value,G('gC').value]});if(!r.ok)throw new Error(r.error);
+  if(fn=='register'){G('gMsg').innerHTML='Tambahkan kunci ini di Google/Microsoft Authenticator (berbasis waktu):<br><b>'+r.secret+'</b><br><a href="'+encodeURI(r.uri)+'">Buka di aplikasi Authenticator</a><br>Kunci hanya tampil sekali. Setelah admin menyetujui akun, login dengan kode 6 digit.'}
+  else{S=r;localStorage.sesi=JSON.stringify(r);G('gP').value=G('gC').value='';G('gate').style.display='none'}
+ }catch(e){G('gMsg').textContent=e.message}G('gIn').disabled=G('gReg').disabled=false}
+G('gIn').onclick=()=>go('login');G('gReg').onclick=()=>go('register');
+const out=document.createElement('button');out.textContent='Keluar';out.className='s';out.style.cssText='position:fixed;right:8px;bottom:8px;z-index:50';
+out.onclick=()=>{S=null;localStorage.removeItem('sesi');show('Anda sudah keluar')};document.body.append(out);
+if(!S||S.exp<Date.now())show()})();
+</script>
+</body></html>
