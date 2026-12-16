@@ -118,7 +118,7 @@ body.camopen{overflow:hidden}
 <button onclick="ocr()">🔍 OCR halaman ini</button><button class="s ic" id="detBtn" onclick="detToggle()" title="Lihat teks yang terdeteksi">👁</button><button class="s ic" onclick="rotPage()" title="Putar halaman 90°">↻</button><span class="sep"></span><label><input type="checkbox" id="raw" onchange="go(pg,1,1)">asli</label>
 <label title="Naikkan bila teks tipis hilang, turunkan bila masih ada bercak">Tebal <input type="range" id="thr" min="100" max="210" value="150" style="width:80px" onchange="go(pg,1,1)"></label></div>
 <details class="more" open><summary>⚡ Proses semua halaman</summary><div class="row"><span>Hal.</span><input id="from" type="number" min="1"><span>s/d</span><input id="to" type="number" min="1">
-<select id="kind"><option value="auto">Jenis: otomatis</option><option value="S">Format 1: SP2D</option><option value="G">Format 2: Daftar Gaji</option></select><button class="g" onclick="ocrAll()">⚡ OCR SEMUA halaman</button></div></details>
+<select id="kind"><option value="auto">Jenis: otomatis</option><option value="S">Format 1: SP2D</option><option value="G">Format 2: Daftar Gaji</option><option value="G">Format 3: Daftar Gaji DSB</option></select><button class="g" onclick="ocrAll()">⚡ OCR SEMUA halaman</button></div></details>
 <div id="detbar" class="detbar" style="display:none"></div>
 <div id="pv" class="viewer"><div id="stage"></div><div class="hint" id="hint">Geser untuk menggeser · cubit 2 jari untuk zoom · ketuk 2× untuk perbesar</div><div class="zi" id="zi">100%</div>
 <div class="zb"><button onclick="zoomBy(1.35)" title="Perbesar">＋</button><button onclick="zoomBy(1/1.35)" title="Perkecil">－</button><button onclick="fitView()" title="Pas lebar">⤢</button></div></div>
@@ -141,7 +141,7 @@ body.camopen{overflow:hidden}
 <div class="camstage"><video id="camv" playsinline muted autoplay></video><canvas id="camview"></canvas><canvas id="camov"></canvas><div id="camhint" class="camhint" style="display:none"></div>
 <div id="camblk" class="camblk" style="display:none"><div><div class="big">📷</div><p id="camblkmsg"></p><div class="row" style="justify-content:center"><button onclick="camFallback()">📸 Foto dengan kamera HP</button><button class="s" onclick="camGallery()">🖼 Pilih foto / berkas</button></div></div></div></div>
 <div class="camchips" id="camchips"></div>
-<div class="cambot"><div class="camopts"><label><input type="checkbox" id="camLive" checked> Deteksi langsung</label><label><input type="checkbox" id="camAutoC"> Ambil otomatis</label><select id="camMode"><option value="auto">Jenis: otomatis</option><option value="S">Format 1: SP2D</option><option value="G">Format 2: Daftar Gaji</option></select></div>
+<div class="cambot"><div class="camopts"><label><input type="checkbox" id="camLive" checked> Deteksi langsung</label><label><input type="checkbox" id="camAutoC"> Ambil otomatis</label><select id="camMode"><option value="auto">Jenis: otomatis</option><option value="S">Format 1: SP2D</option><option value="G">Format 2: Daftar Gaji</option><option value="G">Format 3: Daftar Gaji DSB</option></select></div>
 <button class="shutter" onclick="camCapture()" title="Ambil foto">📸</button><div class="camopts"><button class="s" onclick="camGallery()">🖼 Galeri</button></div></div></div>
 <input type="file" id="camFile" accept="image/*" capture="environment" hidden><input type="file" id="galFile" accept="image/*" multiple hidden>
 <div id="ov"><div class="sp"></div><div id="ovm"></div><div class="bar" id="ovp"><i id="ovb"></i></div><button id="stop" class="s" style="display:none" onclick="stopF=1">⏹ Hentikan</button></div><div id="toast"></div>
@@ -161,8 +161,8 @@ function setCfg(){cfg={url:$('#url').value.trim(),ext:$('#ext').value,pola:$('#p
 const lib=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Library gagal dimuat (perlu internet saat pertama kali). Gunakan input manual.'));document.head.append(s)});
 
 async function openFiles(fs,opts){if(!fs.length)return;busy('Membuka berkas...');dkind='';ROT={};DET={on:false,pg:0};LAST=null;try{
- if(fs[0].type=='application/pdf'){await lib(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc=PDFW;const p=await pdfjsLib.getDocument({data:await fs[0].arrayBuffer()}).promise;
-  TL={};doc={n:p.numPages,words:(i,w)=>pdfWords(p,i,w),get:async(i,w)=>{const pa=await p.getPage(i),k=w/pa.getViewport({scale:1}).width,v=pa.getViewport({scale:k}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await pa.render({canvasContext:c.getContext('2d'),viewport:v}).promise;return c}}}
+ if(fs[0].type=='application/pdf'){await lib(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc=PDFW;const P=[];for(const f of fs.filter(f=>f.type=='application/pdf')){const p=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let j=1;j<=p.numPages;j++)P.push([p,j])}
+  TL={};doc={n:P.length,words:(i,w)=>pdfWords(...P[i-1],w),get:async(i,w)=>{const pa=await P[i-1][0].getPage(P[i-1][1]),k=w/pa.getViewport({scale:1}).width,v=pa.getViewport({scale:k}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await pa.render({canvasContext:c.getContext('2d'),viewport:v}).promise;return c}}}
  else{TL={};doc={n:fs.length,get:async(i,w)=>{const im=await createImageBitmap(fs[i-1]),c=document.createElement('canvas');c.width=w;c.height=im.height*w/im.width;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}}};
  wrapRot();registerPhotos(fs,opts);docPhotoId=(opts&&opts.ids&&opts.ids[0])||'';showDoc();$('#from').value=1;$('#to').value=doc.n;await go(1,1)}catch(x){toast(x.message,1)}busy()}
 $('#file').onchange=e=>openFiles([...e.target.files]);
@@ -338,7 +338,7 @@ async function readG(i){const tl=await pgText(i);if(tl){const g=parseG(tl,i);if(
  await initOcr();const c=await doc.get(i,2200),c0=document.createElement('canvas');c0.width=c.width;c0.height=c.height;c0.getContext('2d').drawImage(c,0,0);bw(c,false);
  const thG=await levelPage(c,c0,6);let lastR=null;
  const tryG=async psm=>{await worker.setParameters({tessedit_pageseg_mode:String(psm)});const r=await worker.recognize(c);lastR=r.data;const rows=rowsFromLines(r.data.lines,c.width),d={words:r.data.words,text:rows.map(x=>x.t).join('\n')+'\n'+(r.data.text||'')};let g=parseG(d,i);
-  if(g&&g.st!='ok'){try{$('#ovm').textContent='Membaca ulang angka total...';const g2=await numPass(c,d,g,c0);if(g2&&(rk(g2)>rk(g)||(rk(g2)==rk(g)&&(g2.note||'').length<(g.note||'').length))){g=g2;g.via='ocr+angka'}}catch(e){}}return g};
+  if(g&&!g.dsb&&g.st!='ok'){try{$('#ovm').textContent='Membaca ulang angka total...';const g2=await numPass(c,d,g,c0);if(g2&&(rk(g2)>rk(g)||(rk(g2)==rk(g)&&(g2.note||'').length<(g.note||'').length))){g=g2;g.via='ocr+angka'}}catch(e){}}return g};
  let g=null;try{g=await tryG(6);if(!g||g.st!='ok'){const g3=await tryG(3);if(g3&&rk(g3)>rk(g))g=g3}}finally{await worker.setParameters({tessedit_pageseg_mode:'6'})}
  if(lastR)snapLast(c,i,lastR.words,thG,lastR.text);c.width=c.height=c0.width=c0.height=0;return g}
 async function ocr(){if(!doc)return;pre='OCR halaman '+pg;busy('Menyiapkan...');try{let kd=$('#kind').value;
@@ -348,8 +348,8 @@ async function ocr(){if(!doc)return;pre='OCR halaman '+pg;busy('Menyiapkan...');
 async function ocrAll(){if(!doc)return;const a=Math.max(1,num($('#from').value)||1),z=Math.min(doc.n,num($('#to').value)||doc.n);stopF=0;let wl;try{wl=await navigator.wakeLock.request('screen')}catch(e){}
  busy('Menyiapkan...');$('#stop').style.display='';let k=0,hit=0,kd=$('#kind').value,kd0=kd;try{if(kd=='S'||!await pgText(a))await initOcr();
   for(let i=a;i<=z&&!stopF;i++){pre='Halaman '+i+' / '+z+' ('+k+' selesai)';$('#ovm').textContent=pre;setProg((i-a)/(z-a+1));let skipQ=false;kd=kd0;
-   if(kd0=='auto'){const t=await quickText(i);kd=isG(t)?'G':'S';dkind=kd;skipQ=true;if(kd=='G'&&!/SATK/i.test(t)){k++;continue}}
-   if(kd=='G'){dkind='G';if(!skipQ&&!/SATK/i.test(await quickText(i))){k++;continue}const g=await readG(i);if(g){putG(g);hit++}k++}
+   if(kd0=='auto'){const t=await quickText(i);kd=isG(t)?'G':'S';dkind=kd;skipQ=true;if(kd=='G'&&!/SATK|DAFTAR\s*GAJI\s*DSB|PEMBUAT\s*DAFTAR/i.test(t)){k++;continue}}
+   if(kd=='G'){dkind='G';if(!skipQ&&!/SATK|DAFTAR\s*GAJI\s*DSB|PEMBUAT\s*DAFTAR/i.test(await quickText(i))){k++;continue}const g=await readG(i);if(g){putG(g);hit++}k++}
    else{const pS=await readS(i),o=mk(i);parsePg=i;apply(o,pS);putR(toRec(o));k++}
    await new Promise(f=>setTimeout(f,0))}
   toast(stopF?'Dihentikan. Hasil yang selesai tersimpan.':'✔ OCR selesai ('+k+' halaman'+(kd=='G'?', '+hit+' total satker ditemukan':'')+'). Periksa tabel hasil, lalu Unduh Excel.')}catch(x){toast(x.message,1)}
@@ -500,7 +500,29 @@ function repairG(v,jm){ // satu angka salah baca (selisih 1-2 digit): dikoreksi 
    if(cd.length!=1)return false;const k=cd[0],o=v[k];v[k]=o+dl;if(chkG(v,jm).st=='ok'){lg.push(k+': '+fmt(o)+' → '+fmt(o+dl));return true}v[k]=o;return false})});
  return lg}
 const GTPL=[['GAJI POKOK','TUNJ.ISTRI/SMI','TUNJ.ANAK','JUMLAH'],['TUNJ.ESELON','TUNJ FUNG UMUM','TJ.FUNGSIONAL','TJ.KHUSUS'],['TUNJ.TERPENCIL','T K D','TUNJ.BERAS','TUNJ.PAJAK'],['BPJSKES 4 %','TUNJ.JKK','TUNJ.JKM','TAPERA PK','PEMBULATAN','JUML.KOTOR'],['POT.PAJAK','BPJSKES 4 %','POT IWP 1 %','POT IWP 8 %','POT.TAPERUM','POT.JKK','POT.JKM'],['TAPERA PK','TAPERA PEG','HUTANG/LAIN-2','BULOG','SEWA.RUMAH','POTONGAN','JUMLAH BERSIH']];
+const DSB=/DAFTAR\s*GAJI\s*DSB|PEMBUAT\s*DAFTAR\s*GAJI/i;
+function parseD(d,pgn){ // Format 3: DAFTAR GAJI DSB (1 satker per halaman). Angka dipasangkan ke keterangan menurut posisi
+ const W=(d.words||[]).map(w=>({t:w.text.replace(/[|!¦]+/g,'').trim(),x0:w.bbox.x0,x1:w.bbox.x1,yc:(w.bbox.y0+w.bbox.y1)/2,h:w.bbox.y1-w.bbox.y0})).filter(w=>w.t);
+ if(!DSB.test(W.map(w=>w.t).join(' '))&&!DSB.test(d.text||''))return null;
+ const mid=a=>a.sort((x,y)=>x-y)[a.length>>1],h=mid(W.map(w=>w.h)),rp=W.filter(w=>/^Rp[.,]?$/i.test(w.t));if(!rp.length)return null;
+ const rx0=mid(rp.map(w=>w.x0)),rx1=mid(rp.map(w=>w.x1)),gol=W.find(w=>/^GOL$/i.test(w.t)),gx=gol?gol.x0:Math.max(...W.map(w=>w.x1))*.6;
+ const lines=ws=>{const L=[];[...ws].sort((a,b)=>a.yc-b.yc).forEach(w=>{const l=L[L.length-1];if(l&&Math.abs(w.yc-l.yc)<.5*h)l.w.push(w);else L.push({yc:w.yc,w:[w]})});L.forEach(l=>l.t=l.w.sort((a,b)=>a.x0-b.x0).map(w=>w.t).join(' '));return L};
+ const L=lines(W.filter(w=>w.x0<rx0-h*.5)),pot=L.find(l=>/^POTONGAN\s*:?$/i.test(l.t)),lab=L.filter(l=>/^(\d{2}\s*\.|JUMLAH\s*(KOTOR|POTONGAN|BERSIH))/i.test(l.t));
+ if(!pot)return null;
+ W.filter(w=>w.x0>=rx1-2&&w.x0<gx&&/^\d[\d.,]*$/.test(w.t)).forEach(w=>{const l=lab.filter(l=>l.yc<=w.yc+.6*h).pop();if(l&&w.yc-l.yc<2.2*h&&l.val==null)l.val=num(w.t)});
+ const v={},warn=[],add=(n,x)=>v[n]=(v[n]||0)+x;
+ lab.forEach(l=>{const name=l.t.replace(/^\d{2}\s*\.\s*/,'').trim(),k=name.toUpperCase().replace(/[^A-Z0-9%]/g,''),p=l.yc>pot.yc,x=l.val;if(!k)return;
+  if(x==null){warn.push('Angka tidak terbaca: '+name);return}
+  let n;if(/JUMLAHKOTOR/.test(k))n='Jumlah Gaji (Rp)';else if(/JUMLAHPOTONGAN/.test(k))n='Jumlah Potongan (Rp)';else if(/JUMLAHBERSIH/.test(k))n='Jumlah Bersih (Rp)';
+  else if(p)n=/TAPERA|PERUMAHAN|SEWA|LAIN/.test(k)?'':/IWP/.test(k)?(/8%/.test(k)?'Pot. IWP 8%':'Pot. IWP 1%'):/BPJS/.test(k)?'Pot. BPJS Kes 4%':/BULOG/.test(k)?'Pot. Beras (BULOG)':/JKK/.test(k)?'Pot. JKK':/JKM/.test(k)?'Pot. JKM':/P[PF]H|PASAL21/.test(k)?'Pot. PPh 21':'';
+  else n=/TAPERA|PERB/.test(k)?'':/GAJIPOKOK/.test(k)?'Gaji Pokok':/ISTRI|ANAK/.test(k)?'Tunjangan Keluarga':/STRUKTURAL/.test(k)?'Tunjangan Jabatan':/UMUM/.test(k)?'Tunjangan Fungsional Umum':/FUNGSIONAL/.test(k)?'Tunjangan Fungsional':/BPJS/.test(k)?'Iuran BPJS Kesehatan 4%':/BERAS/.test(k)?'Tunjangan Beras':/KEMAHALAN|TERPENCIL/.test(k)?'Tunjangan Khusus':/P[PF]H|PASAL21/.test(k)?'Tunjangan PPh':/JKK/.test(k)?'Tunjangan JKK':/JKM/.test(k)?'Tunjangan JKM':/PEMBULATAN/.test(k)?'Pembulatan':'';
+  if(n)add(n,x);else if(x)add((p?'Pot. ':'Peng. ')+name,x)});
+ const all=lines(W),T=all.map(l=>l.t).join('\n'),sk=T.match(/\(\s*(\d{3})\s*\)\s*([^\n]+)/),bl=T.match(/BULAN\s*:?\s*([A-Z]+\s+\d{4})/i);
+ const f={page:pgn,kode:sk?sk[1]:'',satker:sk?sk[2].split(/\s+(?:NPWP|BULAN|TEMPAT|NO\s*REK)/i)[0].trim():'',jenis:/GAJI\s*INDUK[^\n]*(P3K|PPPK)/i.test(T)?'P3K':'PNSD',bulan:bl?bl[1].toUpperCase():''};
+ const c=chkG(v,0);
+ return{f,v,jm:0,dsb:1,st:warn.length&&c.st=='ok'?'cek':c.st,note:(c.note+' '+warn.join('; ')).trim()}}
 function parseG(d,pgn){ // baca blok TOTAL PER SATKER berdasarkan posisi kata; keterangan header disejajarkan baris demi baris dengan angka
+ const dsb=parseD(d,pgn);if(dsb)return dsb;
  let W=(d.words||[]).map(w=>({t:w.text.replace(/[|!¦]+/g,'').trim(),x0:w.bbox.x0,x1:w.bbox.x1,y0:w.bbox.y0,y1:w.bbox.y1})).map(w=>/\d/.test(w.t)&&/^[\d.,OoDQlISBZ})\]'’]+$/.test(w.t)?{...w,t:w.t.replace(/[})\]'’]/g,'')}:w).filter(w=>w.t).map(w=>({...w,yc:(w.y0+w.y1)/2,xc:(w.x0+w.x1)/2,k:nk(w.t)}));
  const sw=W.find(w=>w.k.length>=5&&lev(w.k.slice(0,6),'satker')<=1);if(!sw)return null;
  const mh=med(W.map(w=>w.y1-w.y0)),cw=med(W.filter(w=>w.t.length>=4).map(w=>(w.x1-w.x0)/w.t.length)),yT0=sw.yc,tw=W.find(w=>w.k.length>=4&&lev(w.k,'total')<=1&&Math.abs(w.yc-yT0)<2*mh),yT=tw?tw.yc:yT0;W=mergeFr(W,mh,cw); // baris TOTAL: pakai kata TOTAL (kata SATKER kadang menempel sisa garis)
@@ -737,7 +759,7 @@ function rotPage(){if(!doc)return;ROT[pg]=((ROT[pg]||0)+90)%360;delete TL[pg];DE
 const isNumTok=t=>/^\d{1,3}(?:[.,]\d{3})+$|^\d{4,}$/.test(String(t).replace(/[^\d.,]/g,''));
 function analyzeDoc(W,textOverride){const T=textOverride||W.map(w=>w.t).join(' '),nums=W.filter(w=>isNumTok(w.t)).length,rk=(T.match(/\(?\s*[57]\s*[.,]\s*\d\s*[.,]\s*\d/g)||[]).length;
  const gj=/DAFTAR\s*PEMBAYARAN|TOTAL\s*PER\s*S|GAJI\s*POKOK|TUNJ\.?\s*ISTRI|JUML\.?\s*KOTOR|NAMA\s*PEGAWAI|STATUS\s*PEGAWAI/i.test(T),sp=/SURAT\s*PERINTAH|PENCAIRAN\s*DANA|\bSP2D\b|\d{3,4}\s*\/\s*SPM|Uang\s*sebesar|Kode\s*Rekening/i.test(T)||rk>=3;
- const mode=gj&&!sp?'G':sp&&!gj?'S':gj&&sp?(/TOTAL\s*PER|NAMA\s*PEGAWAI/i.test(T)&&rk<3?'G':'S'):'?';let it=[];
+ const mode=DSB.test(T)?'G':gj&&!sp?'G':sp&&!gj?'S':gj&&sp?(/TOTAL\s*PER|NAMA\s*PEGAWAI/i.test(T)&&rk<3?'G':'S'):'?';let it=[];
  if(mode=='G'){const tot=/TOTAL\s*PER\s*S[A-Z]{2,}/i.test(T);it=[['Daftar Gaji',true],['Judul kolom',/GAJI\s*POKOK|ISTRI|JUML/i.test(T)],['TOTAL PER SATKER',tot],['Angka kolom ('+nums+')',nums>=20]]}
  else if(mode=='S'){it=[['SP2D',true],['No. SPM',/\d{3,4}\s*\/\s*SPM/i.test(T)],['Tanggal',/\d{1,2}\s+[A-Za-z]{3,9}\s+20\d\d|\d{2}-\d{2}-20\d\d/.test(T)],['Kode rekening ('+rk+')',rk>=6],['Angka ('+nums+')',nums>=12]]}
  return{mode,it,nums,ok:it.length>0&&it.every(x=>x[1])}}
