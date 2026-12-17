@@ -828,11 +828,38 @@ addEventListener('keydown',e=>{if(e.key=='Escape'&&camOn)camClose()});
 /*CAM-END*/
 
 $('#url').value=cfg.url;$('#pola').value=cfg.pola||DEFPOLA;$('#ext').value=cfg.ext;stat();applyLayout();ocrState('');newForm(1);setTab('form');renderR();
-</script><div id="gate" style="position:fixed;inset:0;z-index:9999;background:#eef2ff;color:#111;display:none;overflow:auto;padding:24px">
-<div style="max-width:340px;margin:auto;display:grid;gap:10px"><h2>Masuk</h2>
-<input id="gUrl" placeholder="URL Web App Apps Script"><input id="gU" placeholder="Username" autocomplete="username">
-<input id="gP" type="password" placeholder="Password (min. 10 karakter)" autocomplete="current-password"><input id="gC" inputmode="numeric" maxlength="6" placeholder="Kode MFA 6 digit" autocomplete="one-time-code">
-<button id="gIn">Login</button><button id="gReg" class="s">Daftar akun baru</button><div id="gMsg" style="word-break:break-all"></div></div></div>
+</script><style>
+#gate{position:fixed;inset:0;z-index:9999;display:none;overflow:auto;background:#0b1f3a;color:#14233b;font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+#gate .bg{position:fixed;inset:0;width:100%;height:100%}
+#gate .wrap{position:relative;min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px 16px;box-sizing:border-box}
+#gate .card{width:100%;max-width:370px;background:#fffdf8;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px #0007}
+#gate .batik{height:46px;background:#9b1c24;border-bottom:4px solid #d9a441}
+#gate .body{padding:22px 24px 24px;display:grid;gap:11px}
+#gate h2{margin:0;font:700 25px Georgia,serif;color:#0b1f3a}#gate p{margin:0 0 6px;font-size:13px;color:#5b6678}
+#gate input{width:100%;box-sizing:border-box;margin:0;padding:12px 14px;font-size:15px;border:1.5px solid #d8d2c4;border-radius:12px;background:#fff;color:#14233b}
+#gate input:focus{outline:3px solid #d9a44166;border-color:#b98524}
+#gate button{width:100%;margin:0;padding:12px;font-size:15px;font-weight:700;border-radius:12px;border:1.5px solid #9b1c24;cursor:pointer}
+#gate #gIn{background:#9b1c24;color:#fff}#gate #gReg{background:transparent;color:#9b1c24}#gate button:disabled{opacity:.6}
+#gate #gMsg{font-size:13px;word-break:break-word;text-align:center}
+</style>
+<div id="gate">
+<svg class="bg" viewBox="0 0 800 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0b1f3a"/><stop offset=".55" stop-color="#7a3350"/><stop offset=".8" stop-color="#f0a35e"/></linearGradient></defs>
+<rect width="800" height="900" fill="url(#sky)"/><circle cx="560" cy="620" r="95" fill="#ffd27a"/>
+<path d="M0 720L190 520l35 14 30-18 190 204z" fill="#3b2a55"/><path d="M270 720L520 560l28 10 28-12 224 162z" fill="#52305a"/>
+<rect y="715" width="800" height="185" fill="#12365a"/>
+<path d="M520 750h90M575 775h130M80 830h120M430 860h90" stroke="#f0a35e" stroke-width="4" stroke-linecap="round" opacity=".6"/>
+<g fill="#081426"><path d="M250 762l175 4-28 34h-112z"/><path d="M300 758V640l-48 112zM308 758V655l40 100zM358 758V625l-42 128zM366 758V642l52 112z"/>
+<path d="M0 900V800q90-45 190 20t150 80zM800 900V770q-110-10-180 60t-90 70z"/>
+<path d="M730 790q-18-90 8-170l10 2q-18 80 0 168z"/><path d="M742 622q-60-40-100 10 55-15 98-5-20-55-75-55 55-5 80 42 15-55 70-45-45 5-62 48 40-22 75 15-45-20-86-10z"/></g>
+</svg>
+<div class="wrap"><div class="card">
+<svg class="batik" width="100%" height="46" aria-hidden="true"><defs><pattern id="kawung" width="30" height="30" patternUnits="userSpaceOnUse"><g fill="none" stroke="#f3cf85" stroke-width="1.3"><ellipse cx="7.5" cy="7.5" rx="10" ry="4.5" transform="rotate(45 7.5 7.5)"/><ellipse cx="22.5" cy="7.5" rx="10" ry="4.5" transform="rotate(-45 22.5 7.5)"/><ellipse cx="7.5" cy="22.5" rx="10" ry="4.5" transform="rotate(-45 7.5 22.5)"/><ellipse cx="22.5" cy="22.5" rx="10" ry="4.5" transform="rotate(45 22.5 22.5)"/></g></pattern></defs><rect width="100%" height="46" fill="url(#kawung)"/></svg>
+<div class="body"><h2>Input Gaji ASN</h2><p>Masuk dengan akun dan kode Authenticator Anda.</p>
+<input id="gUrl" placeholder="URL Web App Apps Script" aria-label="URL Web App"><input id="gU" placeholder="Username" autocomplete="username" aria-label="Username">
+<input id="gP" type="password" placeholder="Password (min. 10 karakter)" autocomplete="current-password" aria-label="Password">
+<input id="gC" inputmode="numeric" maxlength="6" placeholder="Kode MFA 6 digit" autocomplete="one-time-code" aria-label="Kode MFA">
+<button id="gIn">Masuk</button><button id="gReg">Daftar akun baru</button><div id="gMsg" role="status"></div></div></div></div></div>
 <script>
 (()=>{const G=id=>document.getElementById(id),GAS=!!(window.google&&google.script&&google.script.run);
 let S=JSON.parse(localStorage.sesi||'null');
@@ -846,8 +873,9 @@ send=rows=>be('saveRows',[rows]);
 async function go(fn){if(!GAS){cfg.url=G('gUrl').value.trim();localStorage.cfg=JSON.stringify(cfg);G('url').value=cfg.url}
  G('gMsg').textContent='Memproses...';G('gIn').disabled=G('gReg').disabled=true;
  try{const r=await call({fn,args:[G('gU').value,G('gP').value,G('gC').value]});if(!r.ok)throw new Error(r.error);
-  if(fn=='register'){G('gMsg').innerHTML='Tambahkan kunci ini di Google/Microsoft Authenticator (berbasis waktu):<br><b>'+r.secret+'</b><br><a href="'+encodeURI(r.uri)+'">Buka di aplikasi Authenticator</a><br>Kunci hanya tampil sekali. Setelah admin menyetujui akun, login dengan kode 6 digit.'}
-  else{S=r;localStorage.sesi=JSON.stringify(r);G('gP').value=G('gC').value='';G('gate').style.display='none'}
+  if(fn=='register'){G('gMsg').innerHTML='Scan QR ini dengan Google/Microsoft Authenticator:<div id="qr" style="background:#fff;padding:12px;width:max-content;margin:8px auto"></div>Tidak bisa scan? Ketik kunci ini:<br><b>'+r.secret+'</b><br><a href="'+encodeURI(r.uri)+'">Buka di aplikasi Authenticator</a><br>Kunci hanya tampil sekali. Setelah admin menyetujui akun, login dengan kode 6 digit.';
+   try{if(!window.QRCode)await lib('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');new QRCode(G('qr'),{text:r.uri,width:200,height:200})}catch(e){G('qr').textContent='QR gagal dimuat, pakai kunci di bawah.'}}
+  else{S=r;localStorage.sesi=JSON.stringify(r);G('gP').value=G('gC').value='';G('gMsg').textContent='';G('gate').style.display='none'}
  }catch(e){G('gMsg').textContent=e.message}G('gIn').disabled=G('gReg').disabled=false}
 G('gIn').onclick=()=>go('login');G('gReg').onclick=()=>go('register');
 const out=document.createElement('button');out.textContent='Keluar';out.className='s';out.style.cssText='position:fixed;right:8px;bottom:8px;z-index:50';
